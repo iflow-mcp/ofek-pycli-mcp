@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling", "hatch-vcs"]
+requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
 name = "iflow-mcp_ofek-pycli-mcp"
-dynamic = ["version"]
+version = "0.3.1"
 description = "MCP server for any Python command line application"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -43,9 +43,6 @@ Source = "https://github.com/ofek/pycli-mcp"
 
 [project.scripts]
 pycli-mcp = "pycli_mcp.cli:main"
-
-[tool.hatch.version]
-source = "vcs"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/pycli_mcp"]
