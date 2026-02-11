@@ -77,6 +77,7 @@ def parse_target_option(specs: dict[str, Any], raw_value: str) -> tuple[str, str
 )
 @click.option("--strict-types", is_flag=True, help="Error on unknown types")
 @click.option("--debug", is_flag=True, help="Enable debug mode")
+@click.option("--transport", type=click.Choice(["http", "stdio"]), default="http", help="Transport protocol (http or stdio)")
 @click.option("--host", help="The host used to run the server (default: 127.0.0.1)")
 @click.option("--port", type=int, help="The port used to run the server (default: 8000)")
 @click.option("--log-level", help="The log level used to run the server (default: info)")
@@ -100,6 +101,7 @@ def pycli_mcp(
     excludes: tuple[str, ...],
     strict_types: bool,
     debug: bool,
+    transport: str,
     host: str | None,
     port: int | None,
     log_level: str | None,
@@ -187,7 +189,7 @@ def pycli_mcp(
         pprint({c.metadata.path: c.metadata.schema for c in server.commands.values()})
     else:
         for command in server.commands.values():
-            print(f"Serving: {command.metadata.path}")
+            print(f"Serving: {command.metadata.path}", file=__import__('sys').stderr)
 
     server_settings: dict[str, Any] = {}
     if host is not None:
@@ -202,7 +204,7 @@ def pycli_mcp(
     for key, value in options:
         server_settings.setdefault(key, value)
 
-    server.run(**server_settings)
+    server.run(transport=transport, **server_settings)
 
 
 def main() -> None:

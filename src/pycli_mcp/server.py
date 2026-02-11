@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 from __future__ import annotations
 
+import asyncio
 import os
 import subprocess
 from contextlib import asynccontextmanager
@@ -9,7 +10,9 @@ from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 import uvicorn
-from mcp.server.lowlevel import Server
+from mcp.server import Server, NotificationOptions
+from mcp.server.models import InitializationOptions
+from mcp.server.stdio import stdio_server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.types import (
     CallToolRequest,
@@ -195,13 +198,38 @@ class CommandMCPServer:
 
         return ServerResult(CallToolResult(content=[TextContent(type="text", text=process.stdout)]))
 
-    def run(self, **kwargs: Any) -> None:
+    def run(self, transport: str = "http", **kwargs: Any) -> None:
         """
-        Other parameters:
-            **kwargs: Additional settings to pass to the [`uvicorn.run`](https://www.uvicorn.org/#uvicornrun) function.
+        Run the MCP server with the specified transport.
+
+        Parameters:
+            transport: The transport to use ("http" or "stdio"). Default is "http".
+            **kwargs: Additional settings to pass to the uvicorn.run function (for http transport).
+
         """
-        app_settings = self.__app_settings.copy()
-        app_settings["routes"] = self.routes
-        app_settings.setdefault("lifespan", self.lifespan)
-        app = Starlette(**app_settings)
-        uvicorn.run(app, **kwargs)
+        if transport == "stdio":
+            # Run with stdio transport
+            asyncio.run(self._run_stdio())
+        else:
+            # Run with HTTP transport (default)
+            app_settings = self.__app_settings.copy()
+            app_settings["routes"] = self.routes
+            app_settings.setdefault("lifespan", self.lifespan)
+            app = Starlette(**app_settings)
+            uvicorn.run(app, **kwargs)
+
+    async def _run_stdio(self) -> None:
+        """Run the server with stdio transport."""
+        async with stdio_server() as (read_stream, write_stream):
+            await self.__server.run(
+                read_stream,
+                write_stream,
+                InitializationOptions(
+                    server_name="pycli_mcp",
+                    server_version="0.3.1",
+                    capabilities=self.__server.get_capabilities(
+                        notification_options=NotificationOptions(),
+                        experimental_capabilities={},
+                    ),
+                ),
+            )
